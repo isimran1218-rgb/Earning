@@ -1,0 +1,376 @@
+<!doctype html>
+<html>
+    <head> 
+        <meta charset="UTF-8"> 
+        <meta name="viewport" id="viewport" content="width=device-width, initial-scale=1"> 
+        <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+        <title>Tap2Earn</title>
+    </head> 
+    <body> 
+        <h1>Tap2Earn</h1>
+        <div>
+            Hello World! 
+        </div>  
+    </body>
+</html><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tap2earn - Premium Hamster Style Mini App</title>
+    <!-- Telegram Web Apps API -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0b0e14;
+            --surface-color: #171d26;
+            --accent-color: #f3ba2f;
+            --text-color: #ffffff;
+            --hint-color: #708499;
+            --success-color: #26a17b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; align-items: center;
+            height: 100vh; overflow: hidden;
+            user-select: none; -webkit-user-select: none;
+        }
+
+        /* Header Stats */
+        .header {
+            width: 100%; max-width: 450px; padding: 15px;
+            display: flex; justify-content: space-between;
+            background: var(--surface-color);
+            border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
+            box-sizing: border-box; z-index: 10;
+        }
+        .stat-box { text-align: center; flex: 1; }
+        .stat-box .title { font-size: 11px; color: var(--hint-color); text-transform: uppercase; }
+        .stat-box .value { font-size: 14px; font-weight: bold; color: var(--accent-color); margin-top: 2px; }
+
+        /* Global Score */
+        .score-container { margin-top: 20px; text-align: center; }
+        .score { font-size: 38px; font-weight: 900; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+        /* Pages Hierarchy */
+        .page { width: 100%; max-width: 450px; flex: 1; display: none; flex-direction: column; align-items: center; overflow-y: auto; padding: 10px 15px 90px 15px; box-sizing: border-box; }
+        .page.active { display: flex; }
+
+        /* Exchange Page & Floating Boost Button */
+        .tap-area { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; }
+        .coin-btn {
+            width: 210px; height: 210px; border-radius: 50%;
+            background: radial-gradient(circle, #ffe066 0%, #f3ba2f 70%, #c18f00 100%);
+            box-shadow: 0 10px 30px rgba(243, 186, 47, 0.4);
+            cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 70px;
+            transition: transform 0.05s ease; touch-action: manipulation; border: 8px solid #252f3d;
+        }
+        .coin-btn:active { transform: scale(0.95); }
+        
+        /* Mini Floating Rocket Boost Button */
+        .floating-boost-btn {
+            position: absolute; bottom: 20px; right: 25px;
+            width: 55px; height: 55px; border-radius: 50%;
+            background: var(--surface-color); border: 2px solid var(--accent-color);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.4); z-index: 5;
+        }
+        .floating-boost-btn span { font-size: 18px; }
+        .floating-boost-btn small { font-size: 9px; color: var(--accent-color); font-weight: bold; }
+
+        /* Energy Elements */
+        .energy-container { width: 90%; max-width: 320px; margin-bottom: 20px; text-align: center; }
+        .energy-text { font-size: 14px; margin-bottom: 6px; font-weight: bold; }
+        .energy-bar-bg { width: 100%; height: 12px; background: #252f3d; border-radius: 6px; overflow: hidden; }
+        .energy-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f3ba2f, #ffea79); transition: width 0.1s ease; }
+
+        /* Floating Text Effects */
+        .floating-text { position: absolute; font-size: 28px; font-weight: bold; color: #fff; pointer-events: none; animation: floatUp 0.6s ease-out forwards; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+        .turbo-text { color: #ff4747 !important; }
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-100px); } }
+
+        /* Category Tabs for Mine */
+        .tabs { display: flex; width: 100%; gap: 8px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; background: var(--surface-color); border: 1px solid #252f3d; color: var(--hint-color); padding: 10px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 12px; }
+        .tab-btn.active { background: var(--accent-color); color: #000; border-color: var(--accent-color); }
+
+        /* Lists and Card Components */
+        .item-list { width: 100%; }
+        .card-item, .task-item { background: var(--surface-color); padding: 14px; border-radius: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #252f3d; box-sizing: border-box; }
+        .item-info h4 { margin: 0; font-size: 14px; color: #fff; }
+        .item-info p { margin: 4px 0 0; font-size: 12px; color: var(--hint-color); display: flex; align-items: center; gap: 4px; }
+        .action-btn { background: var(--accent-color); color: #000; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 12px; white-space: nowrap; }
+        .action-btn:disabled { background: #4a5568; color: #a0aec0; cursor: not-allowed; }
+
+        /* Daily Claim Grid */
+        .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; margin-bottom: 15px; }
+        .daily-day { background: var(--surface-color); border: 1px solid #252f3d; border-radius: 10px; padding: 8px; text-align: center; font-size: 11px; cursor: pointer; }
+        .daily-day.completed { border-color: var(--success-color); background: rgba(38, 161, 123, 0.1); }
+        .daily-day.current { border-color: var(--accent-color); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 0.8; } 50% { opacity: 1; } 100% { opacity: 0.8; } }
+
+        /* Referral Box */
+        .ref-box { background: var(--surface-color); border: 1px solid #252f3d; width: 100%; border-radius: 14px; padding: 15px; text-align: center; box-sizing: border-box; margin-bottom: 15px; }
+        .ref-input-group { display: flex; gap: 5px; margin-top: 10px; }
+        .ref-link-text { flex: 1; background: #0b0e14; border: 1px solid #252f3d; color: var(--hint-color); padding: 8px; border-radius: 8px; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+
+        /* Bottom Navigation Footer */
+        .footer-nav { position: fixed; bottom: 0; width: 100%; max-width: 450px; background: var(--surface-color); display: flex; justify-content: space-around; padding: 10px 0; border-top-left-radius: 20px; border-top-right-radius: 20px; box-shadow: 0 -4px 15px rgba(0,0,0,0.4); z-index: 100; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--hint-color); cursor: pointer; flex: 1; text-decoration: none; }
+        .nav-item.active { color: var(--accent-color); }
+        .nav-item .icon { font-size: 20px; margin-bottom: 2px; }
+
+        /* Custom Modal Overlay (For Boost Panel) */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: flex-end; z-index: 1000; }
+        .modal-content { background: var(--surface-color); width: 100%; max-width: 450px; border-top-left-radius: 25px; border-top-right-radius: 25px; padding: 20px; box-sizing: border-box; max-height: 75vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid #252f3d; padding-bottom: 10px; }
+        .modal-close { font-size: 24px; cursor: pointer; color: var(--hint-color); }
+
+        /* Coming Soon Center State */
+        .coming-soon { text-align: center; margin-top: 60px; color: var(--hint-color); }
+        .coming-soon .icon { font-size: 60px; display: block; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- Top Stats Bar -->
+    <div class="header">
+        <div class="stat-box" style="border-right: 1px solid #252f3d;">
+            <div class="title">Earn Per Tap</div>
+            <div class="value" id="ui-per-tap">+1</div>
+        </div>
+        <div class="stat-box" style="border-right: 1px solid #252f3d;">
+            <div class="title">Profit Per Hour</div>
+            <div class="value" id="ui-per-hour">0</div>
+        </div>
+        <div class="stat-box">
+            <div class="title">Refill Speed</div>
+            <div class="value" id="ui-refill-rate">+1/s</div>
+        </div>
+    </div>
+
+    <!-- Main Live Score Dashboard -->
+    <div class="score-container">
+        <div class="score">🪙 <span id="ui-balance">0</span></div>
+        <div id="turbo-badge" style="display:none; color:#ff4747; font-size:12px; font-weight:bold; margin-top:4px; animation: pulse 1s infinite;">🔥 TURBO MULTIPLIER (2X) ACTIVE!</div>
+    </div>
+
+    <!-- PAGE 1: EXCHANGE (Main Tapping Zone) -->
+    <div id="page-exchange" class="page active">
+        <div class="tap-area">
+            <div class="coin-btn" id="tap-zone">⚡</div>
+            <!-- Floating Mini Boost Button at Bottom Right Corner -->
+            <div class="floating-boost-btn" onclick="openBoostModal()">
+                <span>🚀</span>
+                <small>Boost</small>
+            </div>
+        </div>
+        <div class="energy-container">
+            <div class="energy-text">⚡ <span id="ui-energy">500</span> / <span id="ui-max-energy">500</span></div>
+            <div class="energy-bar-bg"><div class="energy-bar-fill" id="energy-bar"></div></div>
+        </div>
+    </div>
+
+    <!-- PAGE 2: MINE (Hamster Categorized Cards) -->
+    <div id="page-mine" class="page">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchMineTab('markets', this)">Markets</button>
+            <button class="tab-btn" onclick="switchMineTab('pr', this)">PR & Team</button>
+            <button class="tab-btn" onclick="switchMineTab('web3', this)">Web3</button>
+        </div>
+        <div class="item-list" id="cards-container">
+            <!-- Dynamic Sub-category Cards inject here -->
+        </div>
+    </div>
+
+    <!-- PAGE 3: EARN (Daily Check-in, Referrals & Ads) -->
+    <div id="page-earn" class="page">
+        <!-- Daily Rewards Section -->
+        <h4 style="margin: 10px 0;">📆 Daily Reward Combo</h4>
+        <div class="daily-grid" id="daily-reward-grid">
+            <!-- Days 1-8 generated dynamically -->
+        </div>
+
+        <!-- Referral Link Generator Box -->
+        <div class="ref-box">
+            <h4 style="margin:0 0 5px 0;">👥 Invite Friends</h4>
+            <p style="margin:0; font-size:11px; color:var(--hint-color)">Earn +25,000 for each friend invited!</p>
+            <div class="ref-input-group">
+                <div class="ref-link-text" id="ui-ref-link">Loading referral link...</div>
+                <button class="action-btn" onclick="copyReferralLink()">Copy</button>
+            </div>
+        </div>
+
+        <!-- Monetag Ad Card -->
+        <h4 style="margin: 15px 0 10px 0;">📋 Premium Tasks</h4>
+        <div class="item-list" id="tasks-container">
+            <div class="task-item">
+                <div class="item-info">
+                    <h4>Sponsored Premium Video Ad</h4>
+                    <p>🪙 +5,000 Coins</p>
+                </div>
+                <button class="action-btn" onclick="watchMonetagAd()">Watch Ad</button>
+            </div>
+            <!-- Remote Admin Tasks loads dynamically -->
+        </div>
+    </div>
+
+    <!-- PAGE 4: WITHDRAWAL SYSTEM (Replaced Boost on Navigation) -->
+    <div id="page-withdraw" class="page">
+        <div class="coming-soon">
+            <span class="icon">🏦</span>
+            <h2>Withdrawal System</h2>
+            <p>Token Generation Event & Airdrop distribution is launching soon. Keep mining and tapping!</p>
+            <strong style="color: var(--accent-color); font-size: 18px;">COMING SOON</strong>
+        </div>
+    </div>
+
+    <!-- BOTTOM FIXED NAVIGATION FOOTER -->
+    <div class="footer-nav">
+        <div class="nav-item active" onclick="switchPage('exchange', this)"><span class="icon">🏠</span><span>Exchange</span></div>
+        <div class="nav-item" onclick="switchPage('mine', this)"><span class="icon">⛏️</span><span>Mine</span></div>
+        <div class="nav-item" onclick="switchPage('earn', this)"><span class="icon">📋</span><span>Earn</span></div>
+        <div class="nav-item" onclick="switchPage('withdraw', this)"><span class="icon">💰</span><span>Withdraw</span></div>
+    </div>
+
+    <!-- MODAL FOR BOOSTERS (Triggered from Main Page Corner Button) -->
+    <div class="modal" id="boost-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 style="margin:0;">🚀 Boosters Center</h3>
+                <span class="modal-close" onclick="closeBoostModal()">&times;</span>
+            </div>
+            
+            <!-- Free Daily Boosters -->
+            <h4 style="margin: 0 0 10px 0; color: var(--hint-color);">Free Daily Boosters</h4>
+            <div class="item-list" style="margin-bottom: 20px;">
+                <div class="card-item">
+                    <div class="item-info">
+                        <h4>Full Tank</h4>
+                        <p>⚡ Refills Energy (<span id="free-energy-count">3</span>/3 Left)</p>
+                    </div>
+                    <button class="action-btn" id="btn-free-energy" onclick="useFreeEnergy()">Claim</button>
+                </div>
+                <div class="card-item">
+                    <div class="item-info">
+                        <h4>Turbo Multiplier (2X)</h4>
+                        <p>🔥 Double tap reward for 1 Min (<span id="free-turbo-count">3</span>/3 Left)</p>
+                    </div>
+                    <button class="action-btn" id="btn-free-turbo" onclick="useFreeTurbo()">Activate</button>
+                </div>
+            </div>
+
+            <!-- Paid Level Upgrades -->
+            <h4 style="margin: 0 0 10px 0; color: var(--hint-color);">Paid Upgrades</h4>
+            <div class="item-list">
+                <div class="card-item">
+                    <div class="item-info">
+                        <h4>Multi-Tap (LVL <span id="lvl-multitap">1</span>)</h4>
+                        <p>🪙 <span id="cost-multitap">1000</span> Coins</p>
+                    </div>
+                    <button class="action-btn" onclick="upgradeMultiTap()">Upgrade</button>
+                </div>
+                <div class="card-item">
+                    <div class="item-info">
+                        <h4>Energy Capacity (LVL <span id="lvl-energy">1</span>)</h4>
+                        <p>🪙 <span id="cost-energy">1500</span> Coins</p>
+                    </div>
+                    <button class="action-btn" onclick="upgradeEnergyCapacity()">Upgrade</button>
+                </div>
+                <div class="card-item">
+                    <div class="item-info">
+                        <h4>Refill Speed (LVL <span id="lvl-refill">1</span>)</h4>
+                        <p>🪙 <span id="cost-refill">2000</span> Coins | Up to +10/s</p>
+                    </div>
+                    <button class="action-btn" onclick="upgradeRefillRate()">Upgrade</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ⚙️ CONFIGURATIONS & INITIALIZATION
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_AUTH_DOMAIN",
+            databaseURL: "YOUR_DATABASE_URL",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_STORAGE_BUCKET",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let monetagSmartLink = "https://your-monetag-smartlink.com"; 
+
+        const tg = window.Telegram.WebApp;
+        tg.ready(); tg.expand();
+        
+        const userId = (tg.initDataUnsafe && tg.initDataUnsafe.user) ? tg.initDataUnsafe.user.id.toString() : "local_dev_user";
+        const urlParams = new URLSearchParams(window.location.search);
+        const referrerId = urlParams.get('tgWebAppStartParam'); 
+
+        // Game Default User Data Model
+        let userState = {
+            balance: 0, profitPerHour: 0, earnPerTap: 1, energy: 500, maxEnergy: 500, refillRate: 1,
+            levelMultiTap: 1, levelEnergy: 1, levelRefill: 1,
+            lastDailyClaim: 0, dailyStreak: 0,
+            freeEnergyClicks: 0, freeTurboClicks: 0, lastResetDay: "",
+            completedTasks: {}, boughtCards: {}
+        };
+
+        let adminSettings = {};
+        let currentMineTab = "markets";
+        let isTurboActive = false;
+
+        // Structured Hamster Kombat Style Card Database
+        const staticCards = {
+            markets: [
+                { id: "m_btc_pair", name: "BTC Trading Pair", basePrice: 800, profitIncrease: 50 },
+                { id: "m_eth_pair", name: "ETH Trading Pair", basePrice: 2500, profitIncrease: 190 },
+                { id: "m_meme", name: "Meme Coin Hype", basePrice: 7000, profitIncrease: 620 }
+            ],
+            pr: [
+                { id: "p_youtube", name: "Crypto YouTube Promo", basePrice: 1500, profitIncrease: 110 },
+                { id: "p_tg_channel", name: "Official Telegram Push", basePrice: 5000, profitIncrease: 430 },
+                { id: "p_audit", name: "Security Audit Campaign", basePrice: 12000, profitIncrease: 1100 }
+            ],
+            web3: [
+                { id: "w_nft", name: "Staking NFT Marketplace", basePrice: 4000, profitIncrease: 320 },
+                { id: "w_dex", name: "Liquidity Pool DEX v3", basePrice: 15000, profitIncrease: 1450 },
+                { id: "w_layer2", name: "Layer-2 Rollup Network", basePrice: 50000, profitIncrease: 5200 }
+            ]
+        };
+
+        const dailyRewardsData = [2000, 5000, 10000, 20000, 40000, 80000, 150000, 300000];
+
+        // Core Load Sequence
+        document.getElementById('ui-ref-link').innerText = `https://t.me/YourBotName/app?startapp=${userId}`;
+
+        db.ref('admin_settings').on('value', snap => {
+            adminSettings = snap.val() || {};
+            if(adminSettings.monetagLink) monetagSmartLink = adminSettings.monetagLink;
+            renderTasks();
+        });
+
+        db.ref('users/' + userId).once('value').then(async (snap) => {
+            if (snap.exists()) {
+                userState = { ...userState, ...snap.val() };
+                if(!userState.completedTasks) userState.completedTasks = {};
+                if(!userState.boughtCards) userState.boughtCards = {};
+            } else {
+                // New User Registration & Check Referral Payload
+                if (referrerId && referrerId !== userId) {
+                    db.ref('users/' + referrerId).runTransaction(user => {
+  
